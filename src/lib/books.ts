@@ -25,6 +25,45 @@ export function splitDays(pageLengths: number[], days: number): { day: number; f
   return out
 }
 
+/** Does this page's text end at the end of a sentence (or paragraph)? */
+export function endsClean(text: string): boolean {
+  const t = text.replace(/\s+$/, '')
+  return !t || /[.!?…:;]["'”’»)\]]*$/.test(t)
+}
+
+/** Day plans are made of whole pages, but a page often ends mid-sentence. When the page before `next` doesn't end
+ *  cleanly, the opening of `next` (up to the end of the first paragraph, or else the first sentence) belongs to the
+ *  day that read the page before. Returns how many characters of `next` that is (0 = none). Both the day that takes
+ *  these words and the day that skips them use this same rule, so nothing is lost or read twice. */
+export function carryOver(prev: string, next: string): number {
+  if (!prev.trim() || !next.trim() || endsClean(prev)) return 0
+  // the end of the first paragraph that finishes a sentence, if it comes soon enough
+  const para = /[.!?…]["'”’»)\]]*[ \t]*\n\s*\n/g
+  const m = para.exec(next)
+  if (m && m.index < 2500) return m.index + m[0].length
+  // otherwise the first full stop
+  const sent = /[.!?…]["'”’»)\]]*(\s|$)/g
+  const s = sent.exec(next)
+  if (s && s.index < 1200) return s.index + s[0].length
+  return 0
+}
+
+/** A day's pages, trimmed so the day starts at the beginning of a sentence or paragraph and ends at the end of one.
+ *  `before` is the page just before the day (if any), `after` the page just after (if the day isn't the book's end). */
+export function dayText(pages: { page: number; text: string }[], before?: { text: string } | null, after?: { page: number; text: string } | null) {
+  const out = pages.map((p) => ({ ...p }))
+  if (before && out.length) {
+    const cut = carryOver(before.text, out[0].text)
+    if (cut) out[0].text = out[0].text.slice(cut).replace(/^\s+/, '')
+  }
+  const last = pages[pages.length - 1]
+  if (after && last) {
+    const take = carryOver(last.text, after.text)
+    if (take) out.push({ page: after.page, text: after.text.slice(0, take).trimEnd() })
+  }
+  return out.filter((p) => p.text.trim())
+}
+
 /** PDF text often breaks lines mid-sentence: join them into readable paragraphs */
 export function paragraphs(text: string): string[] {
   return text

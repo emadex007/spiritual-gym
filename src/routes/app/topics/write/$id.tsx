@@ -11,6 +11,7 @@ import { fitImage } from '~/lib/fit-image'
 import { IMAGE_SIZES } from '~/lib/image-sizes'
 import { PictureHint } from '~/components/PictureHint'
 import { PlanReaders } from '~/components/PlanReaders'
+import { RichEditor } from '~/components/RichEditor'
 
 export const Route = createFileRoute('/app/topics/write/$id')({
   loader: ({ params }) => getTopicDraft({ data: params.id }),
@@ -214,11 +215,11 @@ function DayEditor({ planId, initial, open, onToggle, onState, onNext }: { planI
             <input className="input mt-1" value={d.scripture} maxLength={300} onChange={(e) => setD({ ...d, scripture: e.target.value })} placeholder="Phil 4:6-7, Ps 23" />
           </label>
           {bad.length > 0 && <p className="text-xs text-amber-800">Couldn’t recognise: {bad.join(', ')}. Write it like “John 3:16” or “Ps 23”.</p>}
-          <label className="block text-sm font-semibold">Today’s reading
-            <textarea className="input mt-1 min-h-48 leading-relaxed" value={d.body} maxLength={12000} onChange={(e) => setD({ ...d, body: e.target.value })} placeholder="Write the day’s message. Leave an empty line between paragraphs. Scripture you mention (Jn 14:27) becomes tappable." />
-          </label>
+          <div className="block text-sm font-semibold">Today’s reading <span className="font-normal text-muted">(write as much as you like)</span>
+            <RichEditor value={d.body} onChange={(body) => setD({ ...d, body })} placeholder={'Write the day’s message. Leave an empty line between paragraphs.\n\nUse the bar above for bold, italic, headings, quotes, lists and a prayer box. Scripture you mention (Jn 14:27) becomes tappable.'} />
+          </div>
           <label className="block text-sm font-semibold">A prayer <span className="font-normal text-muted">(optional)</span>
-            <textarea className="input mt-1 min-h-24" value={d.prayer} maxLength={2000} onChange={(e) => setD({ ...d, prayer: e.target.value })} placeholder="Lord, …" />
+            <textarea className="input mt-1 min-h-24" value={d.prayer} maxLength={20000} onChange={(e) => setD({ ...d, prayer: e.target.value })} placeholder="Lord, …" />
           </label>
           <button type="button" className="btn-ghost w-full" onClick={onNext}>Next day →</button>
         </div>
