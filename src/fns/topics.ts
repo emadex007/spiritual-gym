@@ -351,8 +351,8 @@ export const saveTopicDay = createServerFn({ method: 'POST' })
     day: Math.max(1, Math.min(MAX_DAYS, Math.floor(Number(d?.day) || 1))),
     title: clip(d?.title, 140),
     scripture: clip(d?.scripture, 300),
-    body: clip(d?.body, 12000),
-    prayer: clip(d?.prayer, 2000),
+    body: clip(d?.body, 200_000),
+    prayer: clip(d?.prayer, 20_000),
   }))
   .handler(async ({ data }) => {
     const user = await requireUser()

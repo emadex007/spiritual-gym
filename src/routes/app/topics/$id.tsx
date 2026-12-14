@@ -12,6 +12,8 @@ import { Discussion } from '~/components/Discussion'
 import { VersePopup } from '~/components/ScriptureText'
 import { FormError, errorText } from '~/components/AuthShell'
 import { LineIcon } from '~/components/LineIcon'
+import { RichText } from '~/components/RichText'
+import { richLines } from '~/lib/rich'
 import { ListenBar } from '~/components/ListenBar'
 
 export const Route = createFileRoute('/app/topics/$id')({
@@ -169,16 +171,14 @@ function TopicPlan() {
               ))}
             </div>
           )}
-          <div className="mt-4 space-y-3 text-[17px] leading-relaxed">
-            {reading.day.body.split(/\n{2,}/).map((para, i) => (
-              <p key={i} id={`tp-${i}`} className={`whitespace-pre-line transition ${speaking === i ? '-mx-2 rounded-xl bg-accent-soft/70 px-2 py-1' : ''}`}>{linkRefs(para, setVerse)}</p>
-            ))}
+          <div className="mt-4 text-[17px] leading-relaxed">
+            <RichText text={reading.day.body} link={(t) => linkRefs(t, setVerse)} idPrefix="tp" speaking={speaking} />
           </div>
           {listen && (
             <ListenBar
               key={`tp-${day}`}
               title={reading.day.title || `Day ${day}`}
-              items={[reading.day.title || `Day ${day}`, ...reading.day.body.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean), ...(reading.day.prayer ? [`Let us pray. ${reading.day.prayer}`] : [])]}
+              items={[reading.day.title || `Day ${day}`, ...richLines(reading.day.body), ...(reading.day.prayer ? [`Let us pray. ${reading.day.prayer}`] : [])]}
               autoStart
               onIndex={(i) => {
                 const k = i === null || i === 0 ? null : i - 1

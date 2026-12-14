@@ -7,7 +7,7 @@ import { requireUser } from '~/lib/auth'
 import { audit, requireAdmin } from '~/lib/admin'
 import { askCoach } from '~/lib/coach'
 import { dayString, newId } from '~/lib/util'
-import { BOOK_CATEGORIES, splitDays } from '~/lib/books'
+import { BOOK_CATEGORIES, dayText, splitDays } from '~/lib/books'
 import { notify } from '~/lib/notify'
 import { adminAlert } from '~/lib/admin-alerts'
 import { sendEmail } from '~/lib/email'
@@ -154,10 +154,17 @@ export const readBook = createServerFn({ method: 'GET' })
       range = { day: null, from: p, to: Math.min(book.pages, p + 4) }
     } else if (plan && days.length) range = days[Math.min(days.length, plan.done + 1) - 1]
     else range = { day: null, from: 1, to: Math.min(book.pages, 5) }
-    const [pages, highlights] = await Promise.all([
-      db().prepare('SELECT page, text FROM book_pages WHERE book_id = ? AND page BETWEEN ? AND ? ORDER BY page').bind(data.id, range.from, range.to).all<{ page: number; text: string }>(),
-      db().prepare('SELECT id, page, text FROM book_highlights WHERE user_id = ? AND book_id = ? AND page BETWEEN ? AND ?').bind(user.id, data.id, range.from, range.to).all<{ id: string; page: number; text: string }>(),
+    // A plan day reaches one page either side so it can start and finish at the end of a sentence or paragraph
+    const lo = range.day ? Math.max(1, range.from - 1) : range.from
+    const hi = range.day && range.to < book.pages ? range.to + 1 : range.to
+    const [raw, highlights] = await Promise.all([
+      db().prepare('SELECT page, text FROM book_pages WHERE book_id = ? AND page BETWEEN ? AND ? ORDER BY page').bind(data.id, lo, hi).all<{ page: number; text: string }>(),
+      db().prepare('SELECT id, page, text FROM book_highlights WHERE user_id = ? AND book_id = ? AND page BETWEEN ? AND ?').bind(user.id, data.id, range.from, hi).all<{ id: string; page: number; text: string }>(),
     ])
+    const inDay = raw.results.filter((p) => p.page >= range.from && p.page <= range.to)
+    const pages = range.day
+      ? { results: dayText(inDay, range.from > 1 ? raw.results.find((p) => p.page === range.from - 1) : null, range.to < book.pages ? raw.results.find((p) => p.page === range.to + 1) : null) }
+      : { results: inDay }
     if (plan) await db().prepare('UPDATE user_books SET last_page = ? WHERE id = ?').bind(range.from, plan.id).run()
     // The conversation about this day: my circle's, or everyone's reading it alone
     const circleId = plan ? (await db().prepare('SELECT circle_id FROM user_books WHERE id = ?').bind(plan.id).first<{ circle_id: string | null }>())?.circle_id ?? null : null

@@ -30,6 +30,16 @@ Free Christian spiritual-growth web app (installable PWA) at therenewgym.org. Ow
 - Notifications: `src/lib/notify.ts`, `public/sw.js` (focus mode), `src/lib/push-client.ts` (`syncPush` self-repair).
 
 ## Change log (newest first)
+- 2026-12-10 · Book plan days end cleanly: plan days are still whole pages (`splitDays`), but `readBook` now reads one page
+  either side and `dayText` (`src/lib/books.ts`) trims them with `carryOver`: when a page doesn't end a sentence, the
+  next page's opening (to the end of its first paragraph within 2,500 characters, else its first sentence) belongs to
+  the earlier day and is skipped by the later one. Same rule both ways, so nothing is lost or read twice. Free page
+  browsing is unchanged.
+- 2026-12-10 · Topic plan days: rich text and no practical length limit (body 200,000 characters, prayer 20,000).
+  `src/lib/rich.ts` (`parseRich`, `spans`, `richLines`, `wordCount`): stored as plain text with marks (**bold**,
+  *italic*, `## heading`, `> quote`, `- list`, `1. list`, `🙏 prayer box`); old plans read the same. `RichEditor`
+  (toolbar, Ctrl/⌘+B/I, grows with the text, Preview, word count) in the plan writer; `RichText` renders it on the plan
+  page with tappable Scripture; Listen reads one line per block and highlights it.
 - 2026-11-15 · Daily words 1 Jan – 13 Nov (days 1–317) rewritten in the new style (migrations 0059–0069, one per month),
   same KJV verses. All 365 days now have the multi-paragraph reflection ending "Today: …", a declaration and a prayer.
   Each migration only updates rows still in the old one-paragraph style, so edits made in Admin are kept.
