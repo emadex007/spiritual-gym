@@ -5,6 +5,7 @@ import { Field, PageHead, Stat, Toast } from '~/components/AdminUI'
 import { FormError, errorText } from '~/components/AuthShell'
 import { LineIcon } from '~/components/LineIcon'
 import { describeSchedule, nextStart, relativeStart } from '~/lib/schedule'
+import { Local } from '~/components/LocalTime'
 
 export const Route = createFileRoute('/admin/notifications')({
   loader: () => getEngagementAdmin(),
@@ -97,7 +98,7 @@ function AdminNotifications() {
                   <span className="font-semibold">{s.title}</span> <span className="text-muted">· {s.group_name} · {describeSchedule(s)}</span>
                 </span>
                 <span className="flex items-center gap-3">
-                  <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent">{relativeStart(t!, s.duration_min)}</span>
+                  <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent"><Local>{relativeStart(t!, s.duration_min)}</Local></span>
                   <button type="button" className="text-xs font-semibold text-muted hover:text-red-600" onClick={() => removeSchedule(s.id)}>Remove</button>
                 </span>
               </li>

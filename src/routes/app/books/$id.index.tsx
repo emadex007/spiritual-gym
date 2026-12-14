@@ -32,7 +32,10 @@ function BookPage() {
   const router = useRouter()
   const [together, setTogether] = useState(false)
   const [choosing, setChoosing] = useState(!d.plan && d.ready)
-  const [days, setDays] = useState<number>(d.plan?.days ?? 14)
+  // a short book can't be read over more days than it has pages: offer only lengths that fit
+  const planChoices: number[] = BOOK_PLANS.filter((n) => n <= d.book.pages)
+  if (!planChoices.length || (planChoices[planChoices.length - 1] < d.book.pages && d.book.pages < 60)) planChoices.push(d.book.pages)
+  const [days, setDays] = useState<number>(d.plan?.days ?? Math.min(14, d.book.pages || 14))
   const [custom, setCustom] = useState('')
   const [showDays, setShowDays] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -142,7 +145,7 @@ function BookPage() {
           <p className="font-semibold">How long do you want to take?</p>
           <p className="mt-1 text-sm text-muted">We’ll split the book into a short reading for each day.</p>
           <div className="mt-4 grid grid-cols-2 gap-2">
-            {BOOK_PLANS.map((n) => (
+            {planChoices.map((n) => (
               <button key={n} type="button" onClick={() => { setDays(n); setCustom('') }} className={`option !items-start !py-3 text-left ${!custom && days === n ? 'option-on' : ''}`}>
                 <span>
                   <b>{planName(n)}</b>
@@ -153,7 +156,7 @@ function BookPage() {
           </div>
           <label className="mt-3 flex items-center gap-2 text-sm">
             Or choose:
-            <input className="input !w-24 !py-2" type="number" min={1} max={365} value={custom} placeholder="5" onChange={(e) => setCustom(e.target.value.replace(/\D/g, '').slice(0, 3))} />
+            <input className="input !w-24 !py-2" type="number" min={1} max={Math.max(1, b.pages)} value={custom} placeholder="5" onChange={(e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 3); setCustom(v && Number(v) > b.pages ? String(b.pages) : v) }} />
             days{custom ? ` · about ${minsPerDay(Number(custom) || 1)} min a day` : ''}
           </label>
           {!join && (

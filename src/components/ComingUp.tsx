@@ -7,6 +7,7 @@ import { JourneyCover } from '~/components/Art'
 import { LineIcon } from '~/components/LineIcon'
 import { groupLook, spaceOf } from '~/lib/content'
 import { relativeStart } from '~/lib/schedule'
+import { Local } from '~/components/LocalTime'
 
 export type ComingUpItem = { id: string; name: string; title: string; kind: string; purpose: string; isEvent: boolean; isPrivate: boolean; isMember: boolean; live: boolean; going: number; start: number; minutes: number; when: string; flyer?: string | null }
 
@@ -93,7 +94,7 @@ export function ComingUp({ items }: { items: ComingUpItem[] }) {
               <p className="text-xs font-semibold text-white/80">{x.isEvent ? look.label : x.name}</p>
               <p className="mt-0.5 font-display text-2xl leading-tight font-semibold">{x.title}</p>
               <p className="mt-1 text-sm text-white/85">
-                {x.live ? `${sp.join.replace(/^Join /, '')} is happening now` : relativeStart(x.start, x.minutes)} · {x.going} {x.isEvent ? 'going' : 'members'}
+                {x.live ? `${sp.join.replace(/^Join /, '')} is happening now` : <Local>{relativeStart(x.start, x.minutes)}</Local>} · {x.going} {x.isEvent ? 'going' : 'members'}
               </p>
               <span className="btn-gold mt-3 inline-block !px-4 !py-2 text-sm">{cta}</span>
               </div>

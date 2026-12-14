@@ -15,9 +15,9 @@ export function PlanGuide({ onImport }: { onImport: () => void }) {
   const [open, setOpen] = useState(false)
   return (
     <section className="card mt-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="flex-1 font-semibold"><LineIcon name="pen" className="mr-1.5 inline h-5 w-5 -translate-y-px text-accent" />Already written your plan in Word or a PDF?</p>
-        <button type="button" className="btn-primary !px-4 !py-2 text-sm" onClick={onImport}><LineIcon name="upload" className="h-4 w-4" />Import from a document</button>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <p className="font-semibold sm:flex-1"><LineIcon name="pen" className="mr-1.5 inline h-5 w-5 -translate-y-px text-accent" />Already written your plan in Word or a PDF?</p>
+        <button type="button" className="btn-primary self-start !px-4 !py-2 text-sm" onClick={onImport}><LineIcon name="upload" className="h-4 w-4" />Import from a document</button>
       </div>
       <p className="mt-1 text-sm text-muted">Upload the whole plan at once and we’ll put each day in its place. Or write it day by day below.</p>
       <button type="button" onClick={() => setOpen(!open)} className="mt-2 text-sm font-semibold text-accent" aria-expanded={open}>{open ? 'Hide' : 'How to write a great plan'} {open ? '▴' : '▾'}</button>
@@ -45,7 +45,7 @@ export function PlanGuide({ onImport }: { onImport: () => void }) {
 }
 
 /** Upload (Word, PDF, text) or paste a whole plan, check the days, then save them all */
-export function PlanImport({ planId, hasDays, summaryEmpty, onClose, onSaved }: { planId: string; hasDays: boolean; summaryEmpty: boolean; onClose: () => void; onSaved: (days: number) => void }) {
+export function PlanImport({ planId, hasDays, summaryEmpty, onClose, onSaved }: { planId: string; hasDays: boolean; summaryEmpty: boolean; onClose: () => void; onSaved: (days: ImportedDay[], summary: string) => void }) {
   const router = useRouter()
   const [text, setText] = useState('')
   const [mode, setMode] = useState<'file' | 'paste'>('file')
@@ -109,9 +109,10 @@ export function PlanImport({ planId, hasDays, summaryEmpty, onClose, onSaved }: 
     setErr(null)
     setBusy('Saving…')
     try {
-      await importTopicDays({ data: { id: planId, days, summary: useIntro ? summaryFrom(intro) : '' } })
+      const summary = useIntro ? summaryFrom(intro) : ''
+      await importTopicDays({ data: { id: planId, days, summary } })
       await router.invalidate()
-      onSaved(days.length)
+      onSaved(days.map((d, i) => ({ ...d, day: i + 1 })), summary)
     } catch (e) {
       setErr(errorText(e))
     } finally {

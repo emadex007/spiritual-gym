@@ -7,6 +7,7 @@ import { ringWakeBells, speakAll, speechSupported, unlockSpeech } from '~/lib/au
 import { WeeklyScene } from '~/components/WeeklyScene'
 import { ShareButton } from '~/components/ShareButton'
 import { LineIcon } from '~/components/LineIcon'
+import { Local } from '~/components/LocalTime'
 
 export const Route = createFileRoute('/app/wake')({
   loader: () => getWake(),
@@ -172,8 +173,8 @@ function Wake() {
         </div>
 
         <div className="mt-10 text-center">
-          <p className="font-display text-7xl font-semibold tabular-nums tracking-tight">{hhmm(now)}</p>
-          <p className="mt-1 text-white/70">{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <p className="font-display text-7xl font-semibold tabular-nums tracking-tight"><Local>{hhmm(now)}</Local></p>
+          <p className="mt-1 text-white/70"><Local>{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</Local></p>
         </div>
 
         {ringing ? (

@@ -1,6 +1,7 @@
 // "App version: 14 Nov, 8:35 PM", so anyone can tell whether their phone has the newest update.
 // If a newer one is live, offers to load it.
 import { useEffect, useState } from 'react'
+import { Local } from '~/components/LocalTime'
 
 const when = (id: string) => {
   const t = parseInt(id, 36)
@@ -19,10 +20,10 @@ export function AppVersion() {
   const behind = live && parseInt(live, 36) > parseInt(__BUILD_ID__, 36)
   return (
     <p className="mb-8 text-center text-xs text-muted">
-      App version: {when(__BUILD_ID__)}
+      App version: <Local>{when(__BUILD_ID__)}</Local>
       {behind ? (
         <>
-          {' '}· a newer one ({when(live!)}) is ready.{' '}
+          {' '}· a newer one (<Local>{when(live!)}</Local>) is ready.{' '}
           <button type="button" className="font-semibold text-accent underline" onClick={() => location.reload()}>Update now</button>
         </>
       ) : live ? ' · up to date ✓' : ''}

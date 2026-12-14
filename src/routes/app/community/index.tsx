@@ -9,6 +9,7 @@ import { ChurchBadge } from '~/components/ChurchBadge'
 import { FormError, errorText } from '~/components/AuthShell'
 import { nextStart, relativeStart } from '~/lib/schedule'
 import { Glyph, LineIcon } from '~/components/LineIcon'
+import { Local } from '~/components/LocalTime'
 
 export const Route = createFileRoute('/app/community/')({
   loader: async () => {
@@ -161,12 +162,12 @@ function Community() {
               <Link key={g.id} to="/app/community/$groupId" params={{ groupId: g.id }} className={`card flex items-center gap-3 !p-4 hover:border-accent ${g.live_count > 0 ? 'ring-2 ring-red-500/50' : ''}`}>
                 {g.flyer_key && <img src={`/media/${g.flyer_key}`} alt="" className="h-14 w-11 shrink-0 rounded-lg bg-surface-2 object-cover" loading="lazy" />}
                 <span className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-accent-soft/70 text-accent" aria-hidden>
-                  <span className="text-[10px] font-bold uppercase">{new Date(t).toLocaleDateString([], { month: 'short' })}</span>
-                  <span className="font-display text-lg leading-none font-semibold">{new Date(t).getDate()}</span>
+                  <span className="text-[10px] font-bold uppercase"><Local>{new Date(t).toLocaleDateString([], { month: 'short' })}</Local></span>
+                  <span className="font-display text-lg leading-none font-semibold"><Local>{new Date(t).getDate()}</Local></span>
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{g.name}</span>
-                  <span className="block truncate text-xs text-muted">{g.live_count > 0 ? '● Live now' : relativeStart(t, s.duration_min)} · {g.member_count} going</span>
+                  <span className="block truncate text-xs text-muted">{g.live_count > 0 ? '● Live now' : <Local>{relativeStart(t, s.duration_min)}</Local>} · {g.member_count} going</span>
                 </span>
                 <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${g.is_member ? 'bg-sage-soft text-sage' : 'bg-accent-soft text-accent'}`}>{g.is_member ? '✓ Going' : 'Event'}</span>
               </Link>
@@ -184,12 +185,12 @@ function Community() {
               x.to === 'meet' ? (
                 <Link key={x.key} to="/app/meet/$id" params={{ id: x.id }} className="card flex items-center justify-between gap-3 !p-4 hover:border-accent">
                   <SoonText title={x.title} where={x.where} />
-                  <span className="shrink-0 rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent">{x.when}</span>
+                  <span className="shrink-0 rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent"><Local>{x.when}</Local></span>
                 </Link>
               ) : (
                 <Link key={x.key} to="/app/community/$groupId" params={{ groupId: x.id }} className="card flex items-center justify-between gap-3 !p-4 hover:border-accent">
                   <SoonText title={x.title} where={x.where} />
-                  <span className="shrink-0 rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent">{x.when}</span>
+                  <span className="shrink-0 rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent"><Local>{x.when}</Local></span>
                 </Link>
               ),
             )}

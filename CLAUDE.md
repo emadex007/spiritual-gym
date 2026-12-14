@@ -30,6 +30,16 @@ Free Christian spiritual-growth web app (installable PWA) at therenewgym.org. Ow
 - Notifications: `src/lib/notify.ts`, `public/sw.js` (focus mode), `src/lib/push-client.ts` (`syncPush` self-repair).
 
 ## Change log (newest first)
+- 2026-12-14 · Whole-app check (local run on a fresh database: every page as an admin, plus writing, importing, reading
+  and reflecting on a plan, uploading and reading a book, creating a group). Fixes: (1) times no longer mismatch between
+  server (UTC) and phone (e.g. Lagos), which made React rebuild Home, Profile, Wake, Community and Admin → Notifications on
+  load: wrap clock/time-zone text in `<Local>` (`src/components/LocalTime.tsx`, `useHydrated`). Use it for any new
+  time-of-day text. (2) After "Import from a document" the plan editor showed the old empty days until a reload (and
+  could save over the import) and the imported summary was overwritten by autosave: the editor now takes the imported
+  days and summary directly. (3) Book plan days also finish a paragraph that runs over the page when the page ends at a
+  full stop (`carryOver`: next page's opening block under 700 characters that ends a sentence and isn't a heading).
+  (4) Short books only offer lengths up to their page count (and the custom box is capped). (5) Ruth's weekly scene
+  ground keeps its see-through fill. Writer guide card stacks on phones.
 - 2026-12-14 · Topic plans: day shape, document import, reflections (migration 0070). Days gain `reflect` (questions, one per
   line) and `step` (Today's step); prayer uses `RichEditor`. Plan writer: `PlanGuide` (how to write a plan + Word template
   `public/templates/TheRenewGym-plan-template.docx`) and `PlanImport` (`src/components/PlanImport.tsx`): upload .docx
