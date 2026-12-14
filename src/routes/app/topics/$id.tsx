@@ -14,6 +14,7 @@ import { FormError, errorText } from '~/components/AuthShell'
 import { LineIcon } from '~/components/LineIcon'
 import { RichText } from '~/components/RichText'
 import { richLines } from '~/lib/rich'
+import { reflectQuestions } from '~/lib/plan-import'
 import { ListenBar } from '~/components/ListenBar'
 
 export const Route = createFileRoute('/app/topics/$id')({
@@ -66,6 +67,7 @@ function TopicPlan() {
   }
   const go = (d: number) => nav({ search: { day: d }, replace: true, resetScroll: false }).then(() => document.getElementById('reading')?.scrollIntoView({ behavior: 'smooth' }))
   const refs = reading.day.scripture ? reading.day.scripture.split(/[,;\n]/).map((r) => r.trim()).filter(Boolean) : []
+  const questions = reflectQuestions(reading.day.reflect ?? '')
 
   return (
     <main className="fade-in mx-auto max-w-2xl pb-14 md:px-5 md:pt-8">
@@ -178,7 +180,13 @@ function TopicPlan() {
             <ListenBar
               key={`tp-${day}`}
               title={reading.day.title || `Day ${day}`}
-              items={[reading.day.title || `Day ${day}`, ...richLines(reading.day.body), ...(reading.day.prayer ? [`Let us pray. ${reading.day.prayer}`] : [])]}
+              items={[
+                reading.day.title || `Day ${day}`,
+                ...richLines(reading.day.body),
+                ...(questions.length ? [`Think about it. ${questions.join(' ')}`] : []),
+                ...(reading.day.prayer ? [`Let us pray. ${richLines(reading.day.prayer).join(' ')}`] : []),
+                ...(reading.day.step ? [`Today's step. ${reading.day.step}`] : []),
+              ]}
               autoStart
               onIndex={(i) => {
                 const k = i === null || i === 0 ? null : i - 1
@@ -191,10 +199,30 @@ function TopicPlan() {
               }}
             />
           )}
+          {questions.length > 0 && (
+            <div className="mt-6 rounded-2xl border border-accent/30 bg-accent-soft/40 px-4 py-3">
+              <p className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.12em] text-accent uppercase"><LineIcon name="sparkles" className="h-4 w-4" />Reflect</p>
+              <ol className="mt-2 ml-5 list-decimal space-y-1.5 text-[16px] leading-relaxed marker:font-semibold marker:text-accent">
+                {questions.map((q, i) => <li key={i} className="pl-1">{q}</li>)}
+              </ol>
+              <a href="#reflections" className="mt-2 inline-block text-sm font-semibold text-accent">Write your reflection ↓</a>
+            </div>
+          )}
           {reading.day.prayer && (
             <div className="mt-5">
               <p className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.12em] text-muted uppercase"><LineIcon name="prayer" className="h-4 w-4 text-accent" />Pray</p>
-              <p className="mt-1.5 rounded-2xl bg-surface-2 px-4 py-3 font-display text-[17px] leading-relaxed italic whitespace-pre-line">{reading.day.prayer}</p>
+              <div className="mt-1.5 rounded-2xl bg-surface-2 px-4 py-3 font-display text-[17px] leading-relaxed italic">
+                <RichText text={reading.day.prayer} link={(t) => linkRefs(t, setVerse)} />
+              </div>
+            </div>
+          )}
+          {reading.day.step && (
+            <div className="mt-5 flex gap-3 rounded-2xl bg-sage-soft px-4 py-3">
+              <LineIcon name="check" className="mt-0.5 h-5 w-5 shrink-0 text-sage" />
+              <div>
+                <p className="text-xs font-semibold tracking-[0.12em] text-sage uppercase">Today’s step</p>
+                <p className="mt-0.5 text-[16px] leading-relaxed whitespace-pre-line">{reading.day.step}</p>
+              </div>
             </div>
           )}
           {active && (
@@ -228,7 +256,9 @@ function TopicPlan() {
         </article>
 
         {mine && <ReadTogether kind="topic" targetId={p.id} title={p.title} circle={circle} total={p.days} />}
-        <Discussion kind="topic" targetId={p.id} day={day} comments={reading.comments} inCircle={reading.inCircle} reading={reading.reading} />
+        <div id="reflections" className="scroll-mt-20">
+          <Discussion kind="topic" targetId={p.id} day={day} comments={reading.comments} inCircle={reading.inCircle} reading={reading.reading} canReply={reading.isAuthor} />
+        </div>
 
         {active && (
           <button type="button" className="text-sm font-semibold text-muted hover:text-red-600" onClick={() => confirm('Stop reading this plan?') && run(async () => { await stopTopicPlan({ data: mine!.id }); await nav({ to: '/app/topics' }) })}>

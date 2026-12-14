@@ -53,6 +53,17 @@ export function PlanReaders({ planId, compact = false, initial }: { planId: stri
             ))}
           </div>
 
+          {r.reflections > 0 && (
+            <p className="mt-3 rounded-2xl bg-accent-soft/60 px-4 py-2.5 text-sm">
+              <LineIcon name="chat" className="mr-1 inline h-4 w-4 -translate-y-px text-accent" />
+              Readers shared <b>{r.reflections.toLocaleString('en-NG')}</b> {r.reflections === 1 ? 'reflection' : 'reflections'}. Read and reply on{' '}
+              {r.reflectDays.map((d, i) => (
+                <span key={d}>{i ? ', ' : ''}<a className="font-semibold text-accent" href={`/app/topics/${planId}?day=${d}#reflections`}>day {d}</a></span>
+              ))}
+              .
+            </p>
+          )}
+
           <p className="mt-5 text-sm font-semibold">New readers, last 8 weeks</p>
           <div className="mt-2 flex h-16 items-end gap-1.5" role="img" aria-label={`New readers per week: ${r.byWeek.join(', ')}`}>
             {r.byWeek.map((n, i) => (
