@@ -13,6 +13,7 @@ import { VersePopup } from '~/components/ScriptureText'
 import { FormError, errorText } from '~/components/AuthShell'
 import { LineIcon } from '~/components/LineIcon'
 import { RichText } from '~/components/RichText'
+import { ShareLink } from '~/components/ShareLink'
 import { richLines } from '~/lib/rich'
 import { reflectQuestions } from '~/lib/plan-import'
 import { ListenBar } from '~/components/ListenBar'
@@ -90,7 +91,19 @@ function TopicPlan() {
 
         {p.isAuthor && p.status === 'approved' && <PlanReaders planId={p.id} compact />}
 
-        <p className="text-sm text-muted">By <span className="font-semibold text-ink">{p.author}</span>{p.readers > 0 ? ` · ${plural(p.readers, 'reader')}` : ''}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-muted">By <span className="font-semibold text-ink">{p.author}</span>{p.readers > 0 ? ` · ${plural(p.readers, 'reader')}` : ''}</p>
+          {p.status === 'approved' && (
+            <ShareLink
+              url={`${typeof location !== 'undefined' ? location.origin : 'https://therenewgym.org'}/plan/${p.id}`}
+              title={p.title}
+              text={`📖 “${p.title}”: a ${p.days}-day plan${p.author ? ` by ${p.author}` : ''}${p.summary ? `\n\n${p.summary.replace(/\s+/g, ' ').slice(0, 160)}${p.summary.length > 160 ? '…' : ''}` : ''}\n\nRead it free on TheRenewGym:`}
+              label={p.isAuthor ? 'Share your plan' : 'Share this plan'}
+              note="The link shows the plan’s picture, what it’s about and who wrote it."
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-semibold hover:border-accent"
+            />
+          )}
+        </div>
         {!mine && <p className="leading-relaxed">{p.summary}</p>}
         {!mine && p.bio && <p className="rounded-2xl bg-surface-2 px-4 py-3 text-sm"><b>About {p.author}:</b> {p.bio}</p>}
 

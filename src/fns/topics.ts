@@ -3,6 +3,7 @@ import { markActive } from '~/lib/streak-server'
 import { checkAwards } from '~/lib/award-server'
 import { announceNew } from '~/lib/public-news'
 import { db, env } from '~/lib/env'
+import { mediaImageSize } from '~/lib/image-size'
 import { requireUser } from '~/lib/auth'
 import { requireAdmin, audit } from '~/lib/admin'
 import { notify } from '~/lib/notify'
@@ -627,4 +628,35 @@ export const myPlanReaders = createServerFn({ method: 'GET' })
     const reflections = refl.results.reduce((a, r) => a + r.n, 0)
     const reflectDays = refl.results.sort((a, b) => b.n - a.n).slice(0, 3).map((r) => r.day)
     return { started: t?.started ?? 0, reading: t?.reading ?? 0, finished: t?.finished ?? 0, week: t?.week ?? 0, together: t?.together ?? 0, perDay, byWeek, days: p.days, live: p.status === 'approved', reflections, reflectDays }
+  })
+
+/** The public page for a shared plan link (/plan/<id>): what WhatsApp, Facebook and others show as the preview, and
+ *  what someone without the app sees. Only live (approved) plans; anything else returns null so nothing leaks. */
+export const sharedPlan = createServerFn({ method: 'GET' })
+  .validator((id: string) => String(id ?? '').slice(0, 60))
+  .handler(async ({ data }) => {
+    const p = await db().prepare(`SELECT ${COLS} FROM topic_plans p WHERE p.id = ?`).bind(data).first<Plan>()
+    if (!p || p.status !== 'approved') return null
+    const site = (env().APP_URL || 'https://therenewgym.org').replace(/\/$/, '')
+    const [days, size, readers] = await Promise.all([
+      db().prepare('SELECT day, title FROM topic_plan_days WHERE plan_id = ? AND day <= ? ORDER BY day').bind(p.id, p.days).all<{ day: number; title: string }>(),
+      p.cover_key ? mediaImageSize(p.cover_key) : Promise.resolve(null),
+      db().prepare('SELECT COUNT(DISTINCT user_id) AS n FROM user_topic_plans WHERE plan_id = ? AND user_id != ?').bind(p.id, p.author_id).first<{ n: number }>(),
+    ])
+    return {
+      id: p.id,
+      title: p.title,
+      topic: p.topic,
+      summary: p.summary,
+      author: p.author_name,
+      authorBio: p.author_bio,
+      days: p.days,
+      dayTitles: days.results.map((d) => d.title).filter(Boolean),
+      readers: readers?.n ?? 0,
+      coverKey: p.cover_key,
+      cover: p.cover_key ? `${site}/media/${p.cover_key}` : `${site}/brand/share.jpg`,
+      coverW: p.cover_key ? (size?.w ?? null) : 1200,
+      coverH: p.cover_key ? (size?.h ?? null) : 630,
+      url: `${site}/plan/${p.id}`,
+    }
   })
