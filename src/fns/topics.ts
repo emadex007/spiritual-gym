@@ -6,6 +6,7 @@ import { db, env } from '~/lib/env'
 import { requireUser } from '~/lib/auth'
 import { requireAdmin, audit } from '~/lib/admin'
 import { notify } from '~/lib/notify'
+import { askCoach } from '~/lib/coach'
 import { adminAlert } from '~/lib/admin-alerts'
 import { dayString, daysBetween, newId } from '~/lib/util'
 import { MAX_DAYS, TOPICS } from '~/lib/topics'
@@ -18,7 +19,7 @@ type Plan = {
   id: string; author_id: string; title: string; topic: string; summary: string; author_name: string; author_bio: string
   cover_key: string | null; days: number; status: string; review_note: string | null; readers: number; created_at: string; updated_at: string
 }
-type Day = { day: number; title: string; scripture: string; body: string; prayer: string }
+type Day = { day: number; title: string; scripture: string; body: string; prayer: string; reflect: string; step: string }
 type User = { id: string; role: string; name: string; email: string }
 
 const clip = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n)
@@ -111,10 +112,10 @@ export const getTopicDay = createServerFn({ method: 'GET' })
     const user = await requireUser()
     const p = await readablePlan(data.id, user)
     if (data.day > p.days) throw new Error('That day isn’t part of this plan.')
-    const day = await db().prepare('SELECT day, title, scripture, body, prayer FROM topic_plan_days WHERE plan_id = ? AND day = ?').bind(data.id, data.day).first<Day>()
+    const day = await db().prepare('SELECT day, title, scripture, body, prayer, reflect, step FROM topic_plan_days WHERE plan_id = ? AND day = ?').bind(data.id, data.day).first<Day>()
     const me = await myEnrolment(data.id, user.id)
     const comments = await listComments('topic', data.id, data.day, me?.circle_id ?? null, user.id)
-    return { day: day ?? { day: data.day, title: '', scripture: '', body: '', prayer: '' }, total: p.days, comments, inCircle: !!me?.circle_id, reading: !!me }
+    return { day: day ?? { day: data.day, title: '', scripture: '', body: '', prayer: '', reflect: '', step: '' }, total: p.days, comments, inCircle: !!me?.circle_id, reading: !!me, isAuthor: p.author_id === user.id }
   })
 
 /** Start a plan: alone, together (makes a circle with an invite code), or joining friends with their code */
@@ -186,12 +187,21 @@ export const stopTopicPlan = createServerFn({ method: 'POST' })
 
 // ---------------- Talking about a day (topic plans and books) ----------------
 
-/** Say something about a day's reading. In a circle, only the circle sees it (and gets a notification). */
+/** A reflection on a day's reading (or a reply to one). In a circle, only the circle sees it (and gets a notification).
+ *  "Just for me" reflections are seen by no one else and send no notifications. The plan's writer hears about
+ *  new public reflections; the person replied to hears about replies. */
 export const addComment = createServerFn({ method: 'POST' })
-  .validator((d: { kind: string; targetId: string; day: number; body: string }) => {
-    const body = clip(d?.body, 2000)
+  .validator((d: { kind: string; targetId: string; day: number; body: string; parentId?: string; private?: boolean }) => {
+    const body = clip(d?.body, 4000)
     if (body.length < 2) throw new Error('Write something first.')
-    return { kind: d?.kind === 'book' ? ('book' as const) : ('topic' as const), targetId: clip(d?.targetId, 40), day: Math.max(1, Math.floor(Number(d?.day) || 1)), body }
+    return {
+      kind: d?.kind === 'book' ? ('book' as const) : ('topic' as const),
+      targetId: clip(d?.targetId, 40),
+      day: Math.max(1, Math.floor(Number(d?.day) || 1)),
+      body,
+      parentId: clip(d?.parentId, 40) || null,
+      private: !!d?.private && !d?.parentId,
+    }
   })
   .handler(async ({ data }) => {
     const user = await requireUser()
@@ -199,24 +209,63 @@ export const addComment = createServerFn({ method: 'POST' })
       data.kind === 'topic'
         ? await myEnrolment(data.targetId, user.id)
         : await db().prepare('SELECT id, circle_id FROM user_books WHERE user_id = ? AND book_id = ?').bind(user.id, data.targetId).first<{ id: string; circle_id: string | null }>()
-    if (!me) throw new Error('Start reading it to join the conversation.')
+    const isWriter =
+      data.kind === 'topic' && !!(await db().prepare('SELECT 1 AS ok FROM topic_plans WHERE id = ? AND author_id = ?').bind(data.targetId, user.id).first())
+    if (!me && !(isWriter && data.parentId)) throw new Error('Start reading it to join the conversation.')
     const recent = await db().prepare(`SELECT COUNT(*) AS n FROM read_comments WHERE user_id = ? AND created_at > datetime('now', '-1 hour')`).bind(user.id).first<{ n: number }>()
     if ((recent?.n ?? 0) >= 40) throw new Error('You’ve posted a lot in the last hour. Please wait a little.')
-    const id = newId()
-    await db().prepare('INSERT INTO read_comments (id, kind, target_id, day, circle_id, user_id, body) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, data.kind, data.targetId, data.day, me.circle_id, user.id, data.body).run()
-    if (me.circle_id) {
-      const others = await db()
-        .prepare(
-          data.kind === 'topic'
-            ? `SELECT user_id FROM user_topic_plans WHERE circle_id = ? AND status != 'stopped' AND user_id != ?`
-            : `SELECT user_id FROM user_books WHERE circle_id = ? AND user_id != ?`,
-        )
-        .bind(me.circle_id, user.id)
-        .all<{ user_id: string }>()
-      const url = data.kind === 'topic' ? `/app/topics/${data.targetId}?day=${data.day}` : `/app/books/${data.targetId}/read?day=${data.day}`
-      await notify({ userIds: others.results.map((o) => o.user_id) }, { kind: 'circle', title: `${user.name.split(' ')[0]} wrote about day ${data.day}`, body: data.body.slice(0, 120), url, tag: `rc-${me.circle_id}-${data.day}` })
+    let circleId = me?.circle_id ?? null
+    let parent: { user_id: string; circle_id: string | null } | null = null
+    if (data.parentId) {
+      parent = await db()
+        .prepare('SELECT user_id, circle_id FROM read_comments WHERE id = ? AND kind = ? AND target_id = ? AND day = ? AND is_hidden = 0 AND is_private = 0 AND parent_id IS NULL')
+        .bind(data.parentId, data.kind, data.targetId, data.day)
+        .first<{ user_id: string; circle_id: string | null }>()
+      if (!parent) throw new Error('That reflection isn’t there any more.')
+      if (parent.circle_id && parent.circle_id !== me?.circle_id) throw new Error('Only the reading circle can reply here.')
+      circleId = parent.circle_id
     }
+    const id = newId()
+    await db()
+      .prepare('INSERT INTO read_comments (id, kind, target_id, day, circle_id, user_id, body, parent_id, is_private) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, data.kind, data.targetId, data.day, circleId, user.id, data.body, data.parentId, data.private ? 1 : 0)
+      .run()
+    if (data.private) return { id }
+    const first = user.name.split(' ')[0]
+    const url = data.kind === 'topic' ? `/app/topics/${data.targetId}?day=${data.day}` : `/app/books/${data.targetId}/read?day=${data.day}`
+    try {
+      if (parent) {
+        if (parent.user_id !== user.id)
+          await notify({ userIds: [parent.user_id] }, { kind: 'circle', title: `${first} replied to your reflection on day ${data.day}`, body: data.body.slice(0, 120), url, tag: `rr-${data.parentId}` })
+      } else if (circleId) {
+        const others = await db()
+          .prepare(
+            data.kind === 'topic'
+              ? `SELECT user_id FROM user_topic_plans WHERE circle_id = ? AND status != 'stopped' AND user_id != ?`
+              : `SELECT user_id FROM user_books WHERE circle_id = ? AND user_id != ?`,
+          )
+          .bind(circleId, user.id)
+          .all<{ user_id: string }>()
+        await notify({ userIds: others.results.map((o) => o.user_id) }, { kind: 'circle', title: `${first} shared a reflection on day ${data.day}`, body: data.body.slice(0, 120), url, tag: `rc-${circleId}-${data.day}` })
+      } else if (data.kind === 'topic') {
+        const p = await db().prepare('SELECT author_id, title FROM topic_plans WHERE id = ?').bind(data.targetId).first<{ author_id: string; title: string }>()
+        if (p && p.author_id !== user.id)
+          await notify({ userIds: [p.author_id] }, { kind: 'plan', title: `💬 A reader reflected on day ${data.day} of “${p.title}”`, body: data.body.slice(0, 120), url, tag: `plan-refl-${data.targetId}-${data.day}` })
+      }
+    } catch {}
     return { id }
+  })
+
+/** Say Amen to a reflection (or take it back) */
+export const toggleAmen = createServerFn({ method: 'POST' })
+  .validator((id: string) => clip(id, 40))
+  .handler(async ({ data }) => {
+    const user = await requireUser()
+    const c = await db().prepare('SELECT id FROM read_comments WHERE id = ? AND is_hidden = 0 AND (is_private = 0 OR user_id = ?)').bind(data, user.id).first()
+    if (!c) throw new Error('That reflection isn’t there any more.')
+    const had = await db().prepare('DELETE FROM read_comment_amens WHERE comment_id = ? AND user_id = ? RETURNING 1 AS x').bind(data, user.id).first()
+    if (!had) await db().prepare('INSERT OR IGNORE INTO read_comment_amens (comment_id, user_id) VALUES (?, ?)').bind(data, user.id).run()
+    return { amened: !had }
   })
 
 export const deleteComment = createServerFn({ method: 'POST' })
@@ -316,7 +365,7 @@ export const getTopicDraft = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const user = await requireUser()
     const p = await myPlan(data, user)
-    const days = await db().prepare('SELECT day, title, scripture, body, prayer FROM topic_plan_days WHERE plan_id = ? ORDER BY day').bind(data).all<Day>()
+    const days = await db().prepare('SELECT day, title, scripture, body, prayer, reflect, step FROM topic_plan_days WHERE plan_id = ? ORDER BY day').bind(data).all<Day>()
     return { plan: p, days: days.results }
   })
 
@@ -346,27 +395,96 @@ export const saveTopicPlan = createServerFn({ method: 'POST' })
   })
 
 export const saveTopicDay = createServerFn({ method: 'POST' })
-  .validator((d: { id: string; day: number; title: string; scripture?: string; body: string; prayer?: string }) => ({
+  .validator((d: { id: string; day: number; title: string; scripture?: string; body: string; prayer?: string; reflect?: string; step?: string }) => ({
     id: clip(d?.id, 40),
     day: Math.max(1, Math.min(MAX_DAYS, Math.floor(Number(d?.day) || 1))),
     title: clip(d?.title, 140),
     scripture: clip(d?.scripture, 300),
     body: clip(d?.body, 200_000),
     prayer: clip(d?.prayer, 20_000),
+    reflect: clip(d?.reflect, 2000),
+    step: clip(d?.step, 1000),
   }))
   .handler(async ({ data }) => {
     const user = await requireUser()
     const p = await myPlan(data.id, user)
-    await db()
-      .prepare(
-        `INSERT INTO topic_plan_days (plan_id, day, title, scripture, body, prayer) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT(plan_id, day) DO UPDATE SET title = excluded.title, scripture = excluded.scripture, body = excluded.body, prayer = excluded.prayer`,
-      )
-      .bind(data.id, data.day, data.title, data.scripture, data.body, data.prayer)
-      .run()
+    await db().prepare(UPSERT_DAY).bind(data.id, data.day, data.title, data.scripture, data.body, data.prayer, data.reflect, data.step).run()
     const back = (p.status === 'approved' || p.status === 'submitted') && user.role !== 'admin'
     await db().prepare(`UPDATE topic_plans SET updated_at = datetime('now')${back ? ", status = 'draft'" : ''} WHERE id = ?`).bind(data.id).run()
     return { ok: true, backToDraft: back }
+  })
+
+const UPSERT_DAY = `INSERT INTO topic_plan_days (plan_id, day, title, scripture, body, prayer, reflect, step) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  ON CONFLICT(plan_id, day) DO UPDATE SET title = excluded.title, scripture = excluded.scripture, body = excluded.body, prayer = excluded.prayer,
+    reflect = excluded.reflect, step = excluded.step`
+
+type ImportDay = { title?: string; scripture?: string; body?: string; prayer?: string; reflect?: string; step?: string }
+
+/** Import a whole plan written in a document: replaces the days (and sets how many there are). */
+export const importTopicDays = createServerFn({ method: 'POST' })
+  .validator((d: { id: string; days: ImportDay[]; summary?: string }) => {
+    const days = Array.isArray(d?.days) ? d.days.slice(0, MAX_DAYS) : []
+    if (!days.length) throw new Error('No days found to import.')
+    return {
+      id: clip(d?.id, 40),
+      summary: clip(d?.summary, 1200),
+      days: days.map((x) => ({
+        title: clip(x?.title, 140),
+        scripture: clip(x?.scripture, 300),
+        body: clip(x?.body, 200_000),
+        prayer: clip(x?.prayer, 20_000),
+        reflect: clip(x?.reflect, 2000),
+        step: clip(x?.step, 1000),
+      })),
+    }
+  })
+  .handler(async ({ data }) => {
+    const user = await requireUser()
+    const p = await myPlan(data.id, user)
+    const back = (p.status === 'approved' || p.status === 'submitted') && user.role !== 'admin'
+    const stmts = data.days.map((x, i) => db().prepare(UPSERT_DAY).bind(data.id, i + 1, x.title, x.scripture, x.body, x.prayer, x.reflect, x.step))
+    stmts.push(db().prepare('DELETE FROM topic_plan_days WHERE plan_id = ? AND day > ?').bind(data.id, data.days.length))
+    stmts.push(
+      db()
+        .prepare(`UPDATE topic_plans SET days = ?, summary = CASE WHEN ? != '' THEN ? ELSE summary END, updated_at = datetime('now')${back ? ", status = 'draft'" : ''} WHERE id = ?`)
+        .bind(data.days.length, data.summary, data.summary, data.id),
+    )
+    await db().batch(stmts)
+    return { ok: true, days: data.days.length, backToDraft: back }
+  })
+
+/** "Split it for me": for a document without "Day 1, Day 2…" headings, the AI says where each day starts.
+ *  It only sees the start of each paragraph and returns paragraph numbers, so the writer's words are never changed. */
+export const aiSplitPlan = createServerFn({ method: 'POST' })
+  .validator((d: { paragraphs: string[]; days: number }) => ({
+    paragraphs: (Array.isArray(d?.paragraphs) ? d.paragraphs : []).slice(0, 1500).map((x) => String(x ?? '').slice(0, 220)),
+    days: Math.max(1, Math.min(MAX_DAYS, Math.floor(Number(d?.days) || 7))),
+  }))
+  .handler(async ({ data }) => {
+    await requireUser()
+    if (data.paragraphs.length < data.days) throw new Error(`There are only ${data.paragraphs.length} paragraphs, so it can’t make ${data.days} days. Choose fewer days.`)
+    const list = data.paragraphs.map((p, i) => `[${i}] ${p.replace(/\s+/g, ' ')}`).join('\n')
+    const system =
+      'You divide a Christian devotional plan into days. You see each paragraph number with the start of its text. ' +
+      `Choose exactly ${data.days} day starts, in order, where a new day's teaching naturally begins (a new theme, a heading, a new Scripture). ` +
+      'Paragraph 0 must belong to day 1 unless it is clearly an introduction (then day 1 starts at the first real teaching). ' +
+      'Give each day a short title (max 8 words) taken from or faithful to its text. ' +
+      'Answer with JSON only, no other words: {"days":[{"start":0,"title":"..."}, ...]}'
+    const out = await askCoach(system, [{ role: 'user', content: list }], 4000, 'other')
+    if (!out) throw new Error('The AI helper isn’t available right now. Add “Day 1”, “Day 2”… to your document instead.')
+    let parsed: { days?: { start?: number; title?: string }[] } = {}
+    try {
+      parsed = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1))
+    } catch {
+      throw new Error('The AI couldn’t split this one. Please add “Day 1”, “Day 2”… to your document and try again.')
+    }
+    const starts = (parsed.days ?? [])
+      .map((x) => ({ start: Math.floor(Number(x?.start)), title: clip(x?.title, 140) }))
+      .filter((x) => Number.isFinite(x.start) && x.start >= 0 && x.start < data.paragraphs.length)
+      .sort((a, b) => a.start - b.start)
+      .filter((x, i, a) => i === 0 || x.start !== a[i - 1].start)
+    if (starts.length < 1) throw new Error('The AI couldn’t split this one. Please add “Day 1”, “Day 2”… to your document and try again.')
+    return { starts }
   })
 
 /** Send the plan for review: everything must be written first */
@@ -501,5 +619,12 @@ export const myPlanReaders = createServerFn({ method: 'GET' })
       .bind(p.id, p.author_id)
       .all<{ ago: number; n: number }>()
     const byWeek = Array.from({ length: 8 }, (_, i) => weeks.find((w) => w.ago === 7 - i)?.n ?? 0)
-    return { started: t?.started ?? 0, reading: t?.reading ?? 0, finished: t?.finished ?? 0, week: t?.week ?? 0, together: t?.together ?? 0, perDay, byWeek, days: p.days, live: p.status === 'approved' }
+    // shared reflections everyone reading on their own can see (circles stay private to the circle)
+    const refl = await db()
+      .prepare(`SELECT day, COUNT(*) AS n FROM read_comments WHERE kind = 'topic' AND target_id = ? AND circle_id IS NULL AND is_private = 0 AND is_hidden = 0 AND parent_id IS NULL AND user_id != ? GROUP BY day`)
+      .bind(p.id, p.author_id)
+      .all<{ day: number; n: number }>()
+    const reflections = refl.results.reduce((a, r) => a + r.n, 0)
+    const reflectDays = refl.results.sort((a, b) => b.n - a.n).slice(0, 3).map((r) => r.day)
+    return { started: t?.started ?? 0, reading: t?.reading ?? 0, finished: t?.finished ?? 0, week: t?.week ?? 0, together: t?.together ?? 0, perDay, byWeek, days: p.days, live: p.status === 'approved', reflections, reflectDays }
   })

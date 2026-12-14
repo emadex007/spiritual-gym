@@ -30,6 +30,19 @@ Free Christian spiritual-growth web app (installable PWA) at therenewgym.org. Ow
 - Notifications: `src/lib/notify.ts`, `public/sw.js` (focus mode), `src/lib/push-client.ts` (`syncPush` self-repair).
 
 ## Change log (newest first)
+- 2026-12-14 · Topic plans: day shape, document import, reflections (migration 0070). Days gain `reflect` (questions, one per
+  line) and `step` (Today's step); prayer uses `RichEditor`. Plan writer: `PlanGuide` (how to write a plan + Word template
+  `public/templates/TheRenewGym-plan-template.docx`) and `PlanImport` (`src/components/PlanImport.tsx`): upload .docx
+  (read in the browser by `docxToText`, a tiny unzip with `DecompressionStream`, keeps bold/italic/headings/quotes/lists),
+  .pdf (`pdfToText` via `~/lib/pdf`), .txt or paste → `splitPlan` (`src/lib/plan-import.ts`: "Day 1/DAY ONE/## Day 3 –
+  Title" headings; labels Scripture/Reading/Reflect/Prayer/Today's step and synonyms; verse words under Scripture become a
+  quote at the top of the reading) → preview, edit, `importTopicDays` (replaces days, sets the day count, optional summary
+  from the text before Day 1). No Day headings: `aiSplitPlan` (AI sees only paragraph starts and returns where days
+  begin; words never rewritten) → `daysFromStarts`. Reader: Reflect box, formatted prayer, Today's step on the day page.
+  Reflections: `read_comments.parent_id` (one level of replies) and `is_private` ("Just for me", never shown to others or
+  notified), `read_comment_amens` (`toggleAmen`). `listComments` returns threads newest first. Notifications: circle on a
+  shared reflection, the person replied to, and the plan's writer for public reflections (writer may reply without
+  reading). `myPlanReaders` adds `reflections` + busiest days (shown in `PlanReaders`). Books use the same `Discussion`.
 - 2026-12-10 · Book plan days end cleanly: plan days are still whole pages (`splitDays`), but `readBook` now reads one page
   either side and `dayText` (`src/lib/books.ts`) trims them with `carryOver`: when a page doesn't end a sentence, the
   next page's opening (to the end of its first paragraph within 2,500 characters, else its first sentence) belongs to

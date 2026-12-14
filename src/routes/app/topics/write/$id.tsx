@@ -12,14 +12,15 @@ import { IMAGE_SIZES } from '~/lib/image-sizes'
 import { PictureHint } from '~/components/PictureHint'
 import { PlanReaders } from '~/components/PlanReaders'
 import { RichEditor } from '~/components/RichEditor'
+import { PlanGuide, PlanImport } from '~/components/PlanImport'
 
 export const Route = createFileRoute('/app/topics/write/$id')({
   loader: ({ params }) => getTopicDraft({ data: params.id }),
   component: Editor,
 })
 
-type Day = { day: number; title: string; scripture: string; body: string; prayer: string }
-const blank = (n: number): Day => ({ day: n, title: '', scripture: '', body: '', prayer: '' })
+type Day = { day: number; title: string; scripture: string; body: string; prayer: string; reflect: string; step: string }
+const blank = (n: number): Day => ({ day: n, title: '', scripture: '', body: '', prayer: '', reflect: '', step: '' })
 
 /** Save after the writer pauses typing */
 function useAutosave<T>(value: T, save: (v: T) => Promise<unknown>, onState: (s: 'saving' | 'saved' | 'error') => void) {
@@ -44,6 +45,8 @@ function Editor() {
   const [rights, setRights] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const [version, setVersion] = useState(0)
   const live = plan.status === 'approved'
 
   useAutosave(info, (v) => saveTopicPlan({ data: { id: plan.id, ...v } }), setState)
@@ -105,6 +108,23 @@ function Editor() {
       {(live || plan.readers > 0) && <div className="mt-4"><PlanReaders planId={plan.id} /></div>}
       {live && <p className="mt-4 rounded-2xl bg-sage-soft px-4 py-3 text-sm">This plan is live. If you change it, it goes back for review and leaves the list until it’s approved again (people already reading keep reading).</p>}
 
+      <PlanGuide onImport={() => setImporting(true)} />
+      {importing && (
+        <PlanImport
+          planId={plan.id}
+          hasDays={saved.some((d) => d.body.trim().length > 0)}
+          summaryEmpty={!info.summary.trim()}
+          onClose={() => setImporting(false)}
+          onSaved={(n) => {
+            setImporting(false)
+            setInfo((v) => ({ ...v, days: n }))
+            setVersion((x) => x + 1)
+            setOpen(1)
+            setState('saved')
+          }}
+        />
+      )}
+
       {/* Cover */}
       <label className="relative mt-4 block cursor-pointer overflow-hidden rounded-[1.5rem]">
         <TopicCover cover={plan.cover_key} topic={info.topic} className="aspect-[16/9] w-full" />
@@ -161,7 +181,7 @@ function Editor() {
         <p className="eyebrow">The days</p>
         <ol className="mt-3 space-y-2">
           {Array.from({ length: info.days }, (_, i) => i + 1).map((n) => (
-            <DayEditor key={n} planId={plan.id} initial={saved.find((d) => d.day === n) ?? blank(n)} open={open === n} onToggle={() => setOpen(open === n ? 0 : n)} onState={setState} onNext={() => setOpen(n < info.days ? n + 1 : 0)} />
+            <DayEditor key={`${n}-${version}`} planId={plan.id} initial={saved.find((d) => d.day === n) ?? blank(n)} open={open === n} onToggle={() => setOpen(open === n ? 0 : n)} onState={setState} onNext={() => setOpen(n < info.days ? n + 1 : 0)} />
           ))}
         </ol>
       </section>
@@ -218,8 +238,14 @@ function DayEditor({ planId, initial, open, onToggle, onState, onNext }: { planI
           <div className="block text-sm font-semibold">Today’s reading <span className="font-normal text-muted">(write as much as you like)</span>
             <RichEditor value={d.body} onChange={(body) => setD({ ...d, body })} placeholder={'Write the day’s message. Leave an empty line between paragraphs.\n\nUse the bar above for bold, italic, headings, quotes, lists and a prayer box. Scripture you mention (Jn 14:27) becomes tappable.'} />
           </div>
-          <label className="block text-sm font-semibold">A prayer <span className="font-normal text-muted">(optional)</span>
-            <textarea className="input mt-1 min-h-24" value={d.prayer} maxLength={20000} onChange={(e) => setD({ ...d, prayer: e.target.value })} placeholder="Lord, …" />
+          <label className="block text-sm font-semibold">Reflect <span className="font-normal text-muted">(1 to 3 questions for the reader, one per line)</span>
+            <textarea className="input mt-1 min-h-20" value={d.reflect} maxLength={2000} onChange={(e) => setD({ ...d, reflect: e.target.value })} placeholder={'What fear is the loudest in your life right now?\nHow would today look different if you believed God is with you?'} />
+          </label>
+          <div className="block text-sm font-semibold">Prayer <span className="font-normal text-muted">(a written prayer or prayer points)</span>
+            <RichEditor value={d.prayer} onChange={(prayer) => setD({ ...d, prayer })} minRows={4} placeholder={'Lord, …\n\nOr prayer points: tap the list button.'} />
+          </div>
+          <label className="block text-sm font-semibold">Today’s step <span className="font-normal text-muted">(optional: one small thing to do today)</span>
+            <input className="input mt-1" value={d.step} maxLength={1000} onChange={(e) => setD({ ...d, step: e.target.value })} placeholder="e.g. Write down one fear, and next to it: “God is with me.”" />
           </label>
           <button type="button" className="btn-ghost w-full" onClick={onNext}>Next day →</button>
         </div>
