@@ -4,7 +4,7 @@ import { LineIcon } from '~/components/LineIcon'
 
 /** Share a link to WhatsApp, Facebook, X, Telegram, email, or anywhere (the phone's own share menu), or copy it.
  *  The page behind the link carries its own preview (picture, title, description), so apps show a rich card. */
-export function ShareLink({ url, title, text, label = 'Share', className }: { url: string; title: string; text: string; label?: string; className?: string }) {
+export function ShareLink({ url, title, text, label = 'Share', note = 'The link shows the cover, the title and what it’s about.', className }: { url: string; title: string; text: string; label?: string; note?: string; className?: string }) {
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const enc = encodeURIComponent
@@ -47,7 +47,7 @@ export function ShareLink({ url, title, text, label = 'Share', className }: { ur
                 <p className="flex-1 font-display text-xl font-semibold">Share “{title}”</p>
                 <button type="button" className="rounded-full px-2 py-1 text-lg text-muted hover:bg-surface-2" onClick={() => setOpen(false)} aria-label="Close">✕</button>
               </div>
-              <p className="mt-1 text-sm text-muted">The link shows the cover, the title and what it’s about.</p>
+              <p className="mt-1 text-sm text-muted">{note}</p>
               <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-5">
                 {links.map(([name, href, color]) => (
                   <a key={name} href={href} target="_blank" rel="noopener noreferrer" className="flex flex-col items-center gap-1.5 rounded-2xl bg-surface-2 px-2 py-3 text-xs font-semibold hover:bg-surface">

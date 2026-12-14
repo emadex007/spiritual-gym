@@ -30,6 +30,12 @@ Free Christian spiritual-growth web app (installable PWA) at therenewgym.org. Ow
 - Notifications: `src/lib/notify.ts`, `public/sw.js` (focus mode), `src/lib/push-client.ts` (`syncPush` self-repair).
 
 ## Change log (newest first)
+- 2026-12-14 · Topic plans: share links. Public page `/plan/$id` (`src/routes/plan.$id.tsx`, no sign-in; `sharedPlan` in
+  `src/fns/topics.ts`, approved plans only, else "not available" + noindex): picture, topic, days, title, writer, readers
+  count, summary, day titles (first 10), about the writer, "Start this plan free" → `/signup?next=/app/topics/<id>`.
+  `head()` og:/twitter: tags ("Title · N-day plan by Writer", summary, plan picture with its real size via
+  `mediaImageSize` in `src/lib/image-size.ts` (shared with books); no picture → `/brand/share.jpg`). "Share this plan" /
+  "Share your plan" (`ShareLink`, now with a `note`) on the plan page when approved and on the writer's page when live.
 - 2026-12-14 · Books: topic and sharing. Upload form asks every book's Topic (`BOOK_CATEGORIES`, now with Purpose and
   calling, Faith and healing, Spiritual growth, Relationships, Money and work) and "What is it about?" (required only
   for public); private/invited books save them with `updateMyBook`. Public link page `/book/$id` (`src/routes/book.$id.tsx`,

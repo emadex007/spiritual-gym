@@ -3,6 +3,7 @@ import { markActive } from '~/lib/streak-server'
 import { checkAwards } from '~/lib/award-server'
 import { announceNew } from '~/lib/public-news'
 import { db, env } from '~/lib/env'
+import { mediaImageSize } from '~/lib/image-size'
 import { requireUser } from '~/lib/auth'
 import { audit, requireAdmin } from '~/lib/admin'
 import { askCoach } from '~/lib/coach'
@@ -626,13 +627,7 @@ export const publicBook = createServerFn({ method: 'GET' })
     if (!b || !shareable(b)) return null
     const site = (env().APP_URL || 'https://therenewgym.org').replace(/\/$/, '')
     // the cover's real size, so link previews show it in the right shape (it's a tall book cover, not a wide banner)
-    let size: { w: number; h: number } | null = null
-    if (b.cover_key) {
-      try {
-        const obj = await env().MEDIA.get(b.cover_key, { range: { offset: 0, length: 65536 } })
-        if (obj && 'arrayBuffer' in obj) size = imageSize(new Uint8Array(await obj.arrayBuffer()))
-      } catch {}
-    }
+    const size = b.cover_key ? await mediaImageSize(b.cover_key) : null
     return {
       coverW: size?.w ?? null,
       coverH: size?.h ?? null,
@@ -649,21 +644,3 @@ export const publicBook = createServerFn({ method: 'GET' })
     }
   })
 
-/** Width and height from the start of a JPEG or PNG file (null if it can't tell) */
-function imageSize(u: Uint8Array): { w: number; h: number } | null {
-  if (u[0] === 0x89 && u[1] === 0x50 && u.length >= 24) {
-    const v = new DataView(u.buffer, u.byteOffset)
-    return { w: v.getUint32(16), h: v.getUint32(20) }
-  }
-  if (u[0] !== 0xff || u[1] !== 0xd8) return null
-  let i = 2
-  while (i + 9 < u.length) {
-    if (u[i] !== 0xff) return null
-    const m = u[i + 1]
-    const len = (u[i + 2] << 8) | u[i + 3]
-    // start-of-frame markers carry the size (not DHT 0xC4, JPG 0xC8 or DAC 0xCC)
-    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { h: (u[i + 5] << 8) | u[i + 6], w: (u[i + 7] << 8) | u[i + 8] }
-    i += 2 + len
-  }
-  return null
-}
