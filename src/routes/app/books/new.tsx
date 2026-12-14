@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { CoverPicker } from '~/components/CoverPicker'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { BackLink } from '~/components/BackLink'
-import { checkMyBook, createMyBook, deleteMyBook, saveMyBookPages, setBookVisibility, submitBook } from '~/fns/books'
+import { checkMyBook, createMyBook, deleteMyBook, saveMyBookPages, setBookVisibility, submitBook, updateMyBook } from '~/fns/books'
 import { BOOK_CATEGORIES } from '~/lib/books'
 import { FormError, errorText } from '~/components/AuthShell'
 import { IconBadge, LineIcon } from '~/components/LineIcon'
@@ -89,6 +89,9 @@ function AddBook() {
         setStep(null)
         return
       }
+      // Its topic and description (a public book sends them with the request below)
+      if (who !== 'public' && (pub.category || pub.description.trim()))
+        await updateMyBook({ data: { id, title: f.title, author: f.author, description: pub.description, category: pub.category } }).catch(() => {})
       // Who can read it
       if (who === 'invited') await setBookVisibility({ data: { id, visibility: 'invited' } })
       if (who === 'public') {
@@ -148,6 +151,19 @@ function AddBook() {
           <span className="label">Author {who !== 'public' && <span className="font-normal text-muted">(optional)</span>}</span>
           <input className="input" value={f.author} maxLength={120} disabled={busy} onChange={(e) => setF({ ...f, author: e.target.value })} />
         </label>
+        <label className="block">
+          <span className="label">Topic</span>
+          <select className="input" value={pub.category} disabled={busy} onChange={(e) => setPub({ ...pub, category: e.target.value })}>
+            <option value="">Choose what it’s about…</option>
+            {BOOK_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+          <span className="mt-1 block text-xs text-muted">Shown on the book’s page and in the library, so readers can find it.</span>
+        </label>
+        <label className="block">
+          <span className="label">What is the book about? {who !== 'public' && <span className="font-normal text-muted">(optional)</span>}</span>
+          <textarea className="input min-h-24" maxLength={1200} disabled={busy} value={pub.description} onChange={(e) => setPub({ ...pub, description: e.target.value })} placeholder="A few sentences that help readers decide to read it. This also shows when you share the book’s link." />
+          {who === 'public' && <span className="mt-1 block text-xs text-muted">{pub.description.trim().length < 30 ? `At least 30 letters (${pub.description.trim().length} so far)` : '✓'}</span>}
+        </label>
         <div>
           <span className="label">Who can read it?</span>
           <div className="grid gap-2" role="radiogroup" aria-label="Who can read it">
@@ -169,18 +185,6 @@ function AddBook() {
         {who === 'invited' && <p className="rounded-2xl bg-surface-2 px-3 py-2 text-sm text-muted">After it’s added, invite people from the book’s page. They get a notification, or an email if they’re not on TheRenewGym yet.</p>}
         {who === 'public' && (
           <div className="space-y-3 rounded-2xl bg-surface-2 p-4">
-            <label className="block">
-              <span className="label">What is the book about?</span>
-              <textarea className="input min-h-24" maxLength={1200} disabled={busy} value={pub.description} onChange={(e) => setPub({ ...pub, description: e.target.value })} placeholder="A few sentences that help readers decide to read it" />
-              <span className="mt-1 block text-xs text-muted">{pub.description.trim().length < 30 ? `At least 30 letters (${pub.description.trim().length} so far)` : '✓'}</span>
-            </label>
-            <label className="block">
-              <span className="label">Category <span className="font-normal text-muted">(optional)</span></span>
-              <select className="input" value={pub.category} disabled={busy} onChange={(e) => setPub({ ...pub, category: e.target.value })}>
-                <option value="">Choose…</option>
-                {BOOK_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </label>
             <label className="block">
               <span className="label">About the author <span className="font-normal text-muted">(optional)</span></span>
               <textarea className="input min-h-16" maxLength={600} disabled={busy} value={pub.authorBio} onChange={(e) => setPub({ ...pub, authorBio: e.target.value })} />

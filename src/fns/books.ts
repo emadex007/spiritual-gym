@@ -33,6 +33,8 @@ async function getRow(id: string) {
 }
 /** An author's book that an admin approved for the shared library */
 const inLibrary = (b: Pick<BookRow, 'owner_id' | 'share_status' | 'status'>) => !!b.owner_id && b.share_status === 'approved' && b.status === 'ready'
+/** Anyone may see it: a library book, or an author's book approved for everyone. Only these get a public link. */
+const shareable = (b: Pick<BookRow, 'owner_id' | 'share_status' | 'status'>) => (b.owner_id ? inLibrary(b) : b.status === 'published')
 /** A book I can read: one I uploaded (and that passed the check), a shared one, or an author's approved book */
 async function readable(id: string, user: { id: string; role?: string; email?: string }) {
   const b = await getRow(id)
@@ -88,7 +90,7 @@ export const getBook = createServerFn({ method: 'GET' })
       circleId ? circleInfo(circleId, user.id) : Promise.resolve(null),
       mine ? db().prepare('SELECT email, created_at FROM book_shares WHERE book_id = ? ORDER BY created_at DESC').bind(id).all<{ email: string; created_at: string }>().then((r) => r.results) : Promise.resolve([]),
     ])
-    return { book, plan, days: plan ? splitDays(lengths, plan.days) : [], hasText: lengths.some((n) => n > 40), highlights: highlights?.n ?? 0, today: dayString(), mine, canEdit, ready: canRead(book), circle, shares, readers: mine ? await bookReaders(id, user.id) : null }
+    return { book, plan, days: plan ? splitDays(lengths, plan.days) : [], hasText: lengths.some((n) => n > 40), highlights: highlights?.n ?? 0, today: dayString(), mine, canEdit, ready: canRead(book), circle, shares, readers: mine ? await bookReaders(id, user.id) : null, shareable: shareable(book) }
   })
 
 /** Start (or restart) reading a book over a number of days */
@@ -613,4 +615,55 @@ async function bookReaders(bookId: string, ownerId: string) {
     .first<{ started: number; week: number; reading: number; finished: number }>()
     .catch(() => null)
   return r ?? { started: 0, week: 0, reading: 0, finished: 0 }
+}
+
+/** The public page for a shared book link (/book/<id>): what WhatsApp, Facebook and others show as the preview,
+ *  and what someone without the app sees. Only books everyone may read; others return null (nothing leaks). */
+export const publicBook = createServerFn({ method: 'GET' })
+  .validator((id: string) => String(id ?? '').slice(0, 60))
+  .handler(async ({ data }) => {
+    const b = await db().prepare(`SELECT ${BOOK_COLS} FROM books b WHERE b.id = ?`).bind(data).first<BookRow>()
+    if (!b || !shareable(b)) return null
+    const site = (env().APP_URL || 'https://therenewgym.org').replace(/\/$/, '')
+    // the cover's real size, so link previews show it in the right shape (it's a tall book cover, not a wide banner)
+    let size: { w: number; h: number } | null = null
+    if (b.cover_key) {
+      try {
+        const obj = await env().MEDIA.get(b.cover_key, { range: { offset: 0, length: 65536 } })
+        if (obj && 'arrayBuffer' in obj) size = imageSize(new Uint8Array(await obj.arrayBuffer()))
+      } catch {}
+    }
+    return {
+      coverW: size?.w ?? null,
+      coverH: size?.h ?? null,
+      id: b.id,
+      title: b.title,
+      author: b.author,
+      description: b.description,
+      category: b.category,
+      authorBio: b.author_bio,
+      pages: b.pages,
+      words: b.words,
+      cover: b.cover_key ? `${site}/media/${b.cover_key}` : null,
+      url: `${site}/book/${b.id}`,
+    }
+  })
+
+/** Width and height from the start of a JPEG or PNG file (null if it can't tell) */
+function imageSize(u: Uint8Array): { w: number; h: number } | null {
+  if (u[0] === 0x89 && u[1] === 0x50 && u.length >= 24) {
+    const v = new DataView(u.buffer, u.byteOffset)
+    return { w: v.getUint32(16), h: v.getUint32(20) }
+  }
+  if (u[0] !== 0xff || u[1] !== 0xd8) return null
+  let i = 2
+  while (i + 9 < u.length) {
+    if (u[i] !== 0xff) return null
+    const m = u[i + 1]
+    const len = (u[i + 2] << 8) | u[i + 3]
+    // start-of-frame markers carry the size (not DHT 0xC4, JPG 0xC8 or DAC 0xCC)
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { h: (u[i + 5] << 8) | u[i + 6], w: (u[i + 7] << 8) | u[i + 8] }
+    i += 2 + len
+  }
+  return null
 }

@@ -97,4 +97,4 @@ export function bookDay(plan: { days: number; done: number; start_date: string }
 }
 
 /** Categories an author can choose when sharing a book with the library */
-export const BOOK_CATEGORIES = ['Devotional', 'Prayer', 'Christian living', 'Bible study', 'Marriage and family', 'Testimony and biography', 'Youth', 'Children', 'Leadership and ministry', 'Fiction', 'Poetry'] as const
+export const BOOK_CATEGORIES = ['Devotional', 'Prayer', 'Christian living', 'Purpose and calling', 'Faith and healing', 'Spiritual growth', 'Bible study', 'Marriage and family', 'Relationships', 'Money and work', 'Testimony and biography', 'Youth', 'Children', 'Leadership and ministry', 'Fiction', 'Poetry'] as const

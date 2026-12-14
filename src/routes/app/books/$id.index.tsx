@@ -7,6 +7,7 @@ import { ReadTogether } from '~/components/ReadTogether'
 import { joinCircle } from '~/fns/topics'
 import { deleteMyBook, getBook, startBook, stopBook, updateMyBook } from '~/fns/books'
 import { BOOK_CATEGORIES, BOOK_PLANS, bookDay } from '~/lib/books'
+import { ShareLink } from '~/components/ShareLink'
 import { BookCover } from '~/components/BookCover'
 import { CoverPicker } from '~/components/CoverPicker'
 import { FormError, errorText } from '~/components/AuthShell'
@@ -69,8 +70,23 @@ function BookPage() {
           <h1 className="mt-1 font-display text-2xl leading-tight font-semibold sm:text-3xl">{b.title}</h1>
           {b.author && <p className="mt-1 text-muted">{b.author}</p>}
           <p className="mt-2 text-sm text-muted">{b.pages} pages · {readTime(b.words)} of reading</p>
+          {d.shareable && (
+            <ShareLink
+              url={`${typeof location !== 'undefined' ? location.origin : 'https://therenewgym.org'}/book/${b.id}`}
+              title={b.title}
+              text={`📖 “${b.title}”${b.author ? ` by ${b.author}` : ''}${b.description ? `\n\n${b.description.replace(/\s+/g, ' ').slice(0, 160)}${b.description.length > 160 ? '…' : ''}` : ''}\n\nRead it free on TheRenewGym, a little each day:`}
+              label="Share this book"
+              className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-semibold hover:border-accent"
+            />
+          )}
         </div>
       </section>
+      {!d.shareable && d.mine && (
+        <p className="mt-3 rounded-2xl bg-surface-2 px-4 py-2.5 text-xs text-muted">
+          <LineIcon name="lock" className="mr-1 inline h-3.5 w-3.5 -translate-y-px" />
+          Only you{b.visibility === 'invited' ? ' and the people you invite' : ''} can see this book, so it has no public link. If it’s your own book (or you may share it), choose <b>Everyone</b> under “Who can read this book?” and you’ll be able to share it once it’s approved.
+        </p>
+      )}
       {b.description && <p className="mt-5 whitespace-pre-line text-[15px] leading-relaxed">{b.description}</p>}
       {b.author_bio && (
         <div className="mt-4 rounded-2xl bg-surface-2 px-4 py-3 text-sm">

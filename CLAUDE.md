@@ -30,6 +30,15 @@ Free Christian spiritual-growth web app (installable PWA) at therenewgym.org. Ow
 - Notifications: `src/lib/notify.ts`, `public/sw.js` (focus mode), `src/lib/push-client.ts` (`syncPush` self-repair).
 
 ## Change log (newest first)
+- 2026-12-14 · Books: topic and sharing. Upload form asks every book's Topic (`BOOK_CATEGORIES`, now with Purpose and
+  calling, Faith and healing, Spiritual growth, Relationships, Money and work) and "What is it about?" (required only
+  for public); private/invited books save them with `updateMyBook`. Public link page `/book/$id` (`src/routes/book.$id.tsx`,
+  no sign-in; `publicBook` in `src/fns/books.ts` returns only `shareable` books: library or approved author books, else
+  "not available" with noindex): cover, topic, title, author, pages, description, about the author, "Read it free" →
+  `/signup?next=/app/books/<id>`. Its `head()` sets og:/twitter: tags (title "Title by Author", description, cover as
+  og:image with its real width/height read from the JPEG/PNG header in R2 by `imageSize`, replacing the site's 1200×630;
+  twitter:card summary for tall covers). Book page: "Share this book" (`ShareLink`: WhatsApp, Facebook, X, Telegram,
+  Email, copy link, phone share menu) when `getBook().shareable`; owners of private books see why there's no link.
 - 2026-12-14 · Whole-app check (local run on a fresh database: every page as an admin, plus writing, importing, reading
   and reflecting on a plan, uploading and reading a book, creating a group). Fixes: (1) times no longer mismatch between
   server (UTC) and phone (e.g. Lagos), which made React rebuild Home, Profile, Wake, Community and Admin → Notifications on
