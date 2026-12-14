@@ -7,6 +7,7 @@ import { LineIcon } from '~/components/LineIcon'
 import { WhenPicker, defaultWhen, whenData, whenReady, type When } from '~/components/WhenPicker'
 import { AddToCalendar } from '~/components/AddToCalendar'
 import { scheduleEvent, type CalEvent } from '~/lib/calendar'
+import { Local } from '~/components/LocalTime'
 
 
 export function PrayerTimes({ groupId, schedules, canSchedule, isMember, notifyOn, prayer = true, heading, word: wordIn, liveCount = 0 }: { groupId: string; schedules: Schedule[]; canSchedule: boolean; isMember: boolean; notifyOn: boolean; prayer?: boolean; heading?: string; word?: string; liveCount?: number }) {
@@ -63,7 +64,7 @@ export function PrayerTimes({ groupId, schedules, canSchedule, isMember, notifyO
               <div className="flex shrink-0 items-center gap-3">
                 {start != null && (
                   <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${live && liveCount > 0 ? 'bg-red-500 text-white' : 'bg-accent-soft text-accent'}`}>
-                    {live ? (liveCount > 0 ? '● Live now' : 'Now · join') : relativeStart(start, s.duration_min, now)}
+                    {live ? (liveCount > 0 ? '● Live now' : 'Now · join') : <Local>{relativeStart(start, s.duration_min, now)}</Local>}
                   </span>
                 )}
                 {canSchedule && <button type="button" onClick={() => remove(s.id)} className="text-xs font-semibold text-muted hover:text-red-600" aria-label={`Remove ${s.title}`}>✕</button>}

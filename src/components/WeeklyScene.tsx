@@ -21,7 +21,7 @@ const PALETTES: Palette[] = [
 type Ctx = { p: Palette; ink: string; id: (s: string) => string; halo: string }
 type Scene = { key: string; name: string; ref: string; sun: [number, number] | null; draw: (c: Ctx) => ReactNode }
 
-const Ground = ({ d, fill }: { d: string; fill: string }) => <path d={d} fill={fill} />
+const Ground = ({ d, fill, fillOpacity }: { d: string; fill: string; fillOpacity?: string }) => <path d={d} fill={fill} fillOpacity={fillOpacity} />
 const backHills = (p: Palette) => <Ground d="M0 300 C 120 272, 240 292, 360 284 S 580 266, 700 282 S 780 276, 800 272 V400 H0z" fill={p.hills[0]} />
 const midHills = (p: Palette) => <Ground d="M0 336 C 150 310, 280 326, 420 318 S 660 302, 800 316 V400 H0z" fill={p.hills[1]} />
 const front = (p: Palette, y = 356) => <Ground d={`M0 ${y} C 200 ${y - 12}, 420 ${y + 6}, 600 ${y - 6} S 760 ${y - 2}, 800 ${y} V400 H0z`} fill={p.hills[2]} />

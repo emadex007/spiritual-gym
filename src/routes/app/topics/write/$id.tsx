@@ -47,6 +47,9 @@ function Editor() {
   const [sent, setSent] = useState(false)
   const [importing, setImporting] = useState(false)
   const [version, setVersion] = useState(0)
+  // the days shown in the editor: from the loader, or straight from an import (so nothing old is shown or saved over it)
+  const [days, setDays] = useState<Day[]>(saved)
+  useEffect(() => setDays(saved), [saved])
   const live = plan.status === 'approved'
 
   useAutosave(info, (v) => saveTopicPlan({ data: { id: plan.id, ...v } }), setState)
@@ -112,12 +115,13 @@ function Editor() {
       {importing && (
         <PlanImport
           planId={plan.id}
-          hasDays={saved.some((d) => d.body.trim().length > 0)}
+          hasDays={days.some((d) => d.body.trim().length > 0)}
           summaryEmpty={!info.summary.trim()}
           onClose={() => setImporting(false)}
-          onSaved={(n) => {
+          onSaved={(imported, summary) => {
             setImporting(false)
-            setInfo((v) => ({ ...v, days: n }))
+            setDays(imported)
+            setInfo((v) => ({ ...v, days: imported.length, summary: summary || v.summary }))
             setVersion((x) => x + 1)
             setOpen(1)
             setState('saved')
@@ -181,7 +185,7 @@ function Editor() {
         <p className="eyebrow">The days</p>
         <ol className="mt-3 space-y-2">
           {Array.from({ length: info.days }, (_, i) => i + 1).map((n) => (
-            <DayEditor key={`${n}-${version}`} planId={plan.id} initial={saved.find((d) => d.day === n) ?? blank(n)} open={open === n} onToggle={() => setOpen(open === n ? 0 : n)} onState={setState} onNext={() => setOpen(n < info.days ? n + 1 : 0)} />
+            <DayEditor key={`${n}-${version}`} planId={plan.id} initial={days.find((d) => d.day === n) ?? blank(n)} open={open === n} onToggle={() => setOpen(open === n ? 0 : n)} onState={setState} onNext={() => setOpen(n < info.days ? n + 1 : 0)} />
           ))}
         </ol>
       </section>

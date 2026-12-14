@@ -24,6 +24,7 @@ import { DoveIcon, HandsIcon, MOOD_STYLE, STEP_STYLE, stepStyle } from '~/compon
 import { WeeklyScene, sceneFor, sceneForDay } from '~/components/WeeklyScene'
 import { WelcomeTour } from '~/components/WelcomeTour'
 import { StreakChip } from '~/components/StreakChip'
+import { Local } from '~/components/LocalTime'
 
 export const Route = createFileRoute('/app/')({
   loader: async () => {
@@ -86,9 +87,9 @@ function Home() {
             <Avatar name={h.name} src={h.avatar} />
           </Link>
         </div>
-        <p className="text-on-photo pr-36 text-sm text-white/85">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Lagos' })}</p>
+        <p className="text-on-photo pr-36 text-sm text-white/85"><Local>{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Lagos' })}</Local></p>
         <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight break-words text-on-photo">
-          {greeting()}, {firstName(h.name)}.
+          <Local>{greeting()}</Local>, {firstName(h.name)}.
         </h1>
         <p className="text-on-photo mt-1 max-w-sm text-white/90">{site.home_message || 'One prayer. One Scripture. One day at a time.'}</p>
         {h.streak && <StreakChip streak={h.streak} />}

@@ -36,7 +36,18 @@ export function endsClean(text: string): boolean {
  *  day that read the page before. Returns how many characters of `next` that is (0 = none). Both the day that takes
  *  these words and the day that skips them use this same rule, so nothing is lost or read twice. */
 export function carryOver(prev: string, next: string): number {
-  if (!prev.trim() || !next.trim() || endsClean(prev)) return 0
+  if (!prev.trim() || !next.trim()) return 0
+  if (endsClean(prev)) {
+    // The page ended at a full stop, but often in the middle of a paragraph that carries on over the page.
+    // If the next page opens with a short block (the rest of that paragraph, not a heading), finish it today.
+    const m = /\n\s*\n/.exec(next)
+    if (!m || m.index > 700) return 0
+    const first = next.slice(0, m.index).trim()
+    // a heading ("Chapter 4", "PART TWO") stands alone on its line: that's a new start, not the rest of a paragraph
+    const heading = !first.includes('\n') && first.length < 80 && !/[.!?…]["'”’»)\]]*$/.test(first)
+    if (heading || /^[A-Z][A-Z\s\d:.\-–—]{3,}$/.test(first) || !/[.!?…]["'”’»)\]]*$/.test(first)) return 0
+    return m.index + m[0].length
+  }
   // the end of the first paragraph that finishes a sentence, if it comes soon enough
   const para = /[.!?…]["'”’»)\]]*[ \t]*\n\s*\n/g
   const m = para.exec(next)

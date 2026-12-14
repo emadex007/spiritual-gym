@@ -17,6 +17,7 @@ import { AddToCalendar } from '~/components/AddToCalendar'
 import { scheduleEvent, type CalEvent } from '~/lib/calendar'
 import { inviteLink } from '~/lib/invite'
 import { describeSchedule, nextStart, relativeStart } from '~/lib/schedule'
+import { Local } from '~/components/LocalTime'
 
 export const Route = createFileRoute('/app/community/$groupId/')({
   validateSearch: (s: Record<string, unknown>): { tab?: 'members' } => (s.tab === 'members' ? { tab: 'members' } : {}),
@@ -129,7 +130,7 @@ function GroupPage() {
             <LineIcon name="calendar" className="h-6 w-6 shrink-0 text-accent" />
             <div className="min-w-0 flex-1">
               <p className="font-semibold">{eventWhen}</p>
-              <p className="text-xs text-muted">{eventStart == null ? 'This event has passed' : relativeStart(eventStart, eventSched!.duration_min)} · live in the app</p>
+              <p className="text-xs text-muted">{eventStart == null ? 'This event has passed' : <Local>{relativeStart(eventStart, eventSched!.duration_min)}</Local>} · live in the app</p>
             </div>
             {eventStart != null && d.isMember && <AddToCalendar compact align="right" name={g.name} events={[scheduleEvent(eventSched!, g.name, g.invite_code ? inviteLink(g.name, g.invite_code) : location.href)].filter((x): x is CalEvent => x != null)} />}
           </div>
